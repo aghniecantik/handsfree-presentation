@@ -80,7 +80,9 @@ const DEFAULT_DECK = {
       kicker: "LIVE MEDIA CONTROL DEMO",
       title: "Uji Gestur Play 👍 & Pause ☝️",
       subtitle:
-        "Arahkan gestur Jempol untuk memutar media dan Telunjuk ke Atas untuk menjeda secara hands-free.",
+        "Arahkan gestur Jempol untuk memutar video YouTube di bawah ini dan Telunjuk ke Atas untuk menjeda.",
+      youtubeId: "uXymCnWk9LI",
+      videoTitle: "Olivia Rodrigo - take me home (4 christmas)",
     },
     {
       type: "cards",
@@ -124,7 +126,6 @@ let demoTimer = null;
 
 // ================= P5.JS LIFECYCLE =================
 function setup() {
-  // Canvas p5 kecil untuk preview kamera & input klasifikasi ml5
   p5Canvas = createCanvas(220, 165);
   p5Canvas.parent("webcam-container");
   pixelDensity(1);
@@ -139,7 +140,7 @@ function draw() {
   background(3, 10, 12);
 
   if (isAIRunning && video && video.elt && video.elt.readyState >= 2) {
-    // Gambar video mirror (sesuai orientasi training Teachable Machine)
+    // Mirror kamera sesuai orientasi training Teachable Machine
     push();
     translate(width, 0);
     scale(-1, 1);
@@ -179,7 +180,6 @@ function startAI() {
     video.size(220, 165);
     video.hide();
 
-    // Tangani jika izin kamera ditolak browser
     if (video.elt) {
       video.elt.onerror = () => {
         gestureEl.innerText = "Kamera Ditolak";
@@ -201,7 +201,6 @@ function classifyVideo() {
   if (!isAIRunning || !classifier || !video) return;
 
   if (hasDrawnFrame && video.elt && video.elt.readyState >= 2) {
-    // Klasifikasi langsung dari p5Canvas yang sudah di-mirror bersih tanpa HUD
     classifier.classify(p5Canvas.elt, gotResult);
   } else {
     setTimeout(classifyVideo, 120);
@@ -243,7 +242,6 @@ function gotResult(error, results) {
     }
   }
 
-  // Lanjutkan loop deteksi secara kontinu
   classifyVideo();
 }
 
@@ -251,7 +249,6 @@ function updateCooldownBar() {
   const fill = document.getElementById("cooldown-fill");
   const now = millis();
 
-  // Tampilkan status cooldown untuk kelas aktif (non-idle)
   if (currentLabel !== "idle" && lastFire[currentLabel] !== undefined) {
     const elapsed = now - lastFire[currentLabel];
     if (elapsed < COOLDOWN_MS) {
@@ -297,18 +294,14 @@ function loadSavedDecks() {
       const customDecks = JSON.parse(raw);
       decks = [DEFAULT_DECK, ...customDecks];
     }
-  } catch (e) {
-    // Fallback jika localStorage diblokir di mode incognito/iframe
-  }
+  } catch (e) {}
 }
 
 function persistCustomDecks() {
   try {
     const customOnly = decks.filter((d) => !d.isDefault && !d.hasLargeBinary);
     localStorage.setItem("hf_present_decks_p5", JSON.stringify(customOnly));
-  } catch (e) {
-    // Tetap aktif di memori sesi browser
-  }
+  } catch (e) {}
 }
 
 // ================= MAIN 1: HERO DECK GRID =================
@@ -356,7 +349,6 @@ function renderDeckGrid() {
     grid.appendChild(card);
   });
 
-  // Kartu "+ Add Presentation"
   const addCard = document.createElement("button");
   addCard.className = "add-deck-card";
   addCard.innerHTML = `
@@ -441,6 +433,8 @@ function openAddModal() {
   document.getElementById("deck-subtitle-input").value = "";
   document.getElementById("slide-images-input").value = "";
   document.getElementById("slide-video-input").value = "";
+  const ytInput = document.getElementById("slide-youtube-input");
+  if (ytInput) ytInput.value = "";
   document.getElementById("upload-count-badge").classList.add("hidden");
   uploadedImages = [];
   uploadedVideoURL = null;
@@ -470,13 +464,21 @@ function addBuilderRow(defaultTitle = "", defaultBody = "") {
       defaultBody
     )}</textarea>
     <label class="checkbox-inline">
-      <input type="checkbox" class="b-media" /> Sertakan pemutar media (Play/Pause)
+      <input type="checkbox" class="b-media" /> Sertakan video YouTube demo (Play/Pause)
     </label>
   `;
   row.querySelector(".remove-row").addEventListener("click", () => {
     if (list.children.length > 1) row.remove();
   });
   list.appendChild(row);
+}
+
+function extractYouTubeId(url) {
+  if (!url) return null;
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
 }
 
 function saveNewDeck() {
@@ -491,19 +493,34 @@ function saveNewDeck() {
   let hasLargeBinary = false;
 
   if (activeTab === "upload-tab") {
-    if (uploadedImages.length === 0 && !uploadedVideoURL) {
-      alert("Pilih minimal 1 gambar slide atau video terlebih dahulu.");
+    const ytInput = document.getElementById("slide-youtube-input");
+    const ytId = extractYouTubeId(ytInput ? ytInput.value.trim() : "");
+
+    if (uploadedImages.length === 0 && !uploadedVideoURL && !ytId) {
+      alert("Pilih minimal 1 gambar slide, link YouTube, atau file video.");
       return;
     }
-    hasLargeBinary = true;
+
+    hasLargeBinary = uploadedImages.length > 0 || Boolean(uploadedVideoURL);
     slides = uploadedImages.map((src) => ({ type: "image", src }));
-    if (uploadedVideoURL) {
+
+    if (ytId) {
+      slides.push({
+        type: "media",
+        kicker: "VIDEO PRESENTASI",
+        title: title,
+        subtitle: "Gunakan gestur Jempol (Play) & Telunjuk Atas (Pause).",
+        youtubeId: ytId,
+        videoTitle: "YouTube Video",
+      });
+    } else if (uploadedVideoURL) {
       slides.push({
         type: "media",
         kicker: "VIDEO PRESENTASI",
         title: title,
         subtitle: "Gunakan gestur Jempol (Play) & Telunjuk Atas (Pause).",
         videoSrc: uploadedVideoURL,
+        videoTitle: "Video Lokal",
       });
     }
   } else {
@@ -518,7 +535,9 @@ function saveNewDeck() {
           type: "media",
           kicker: title.toUpperCase(),
           title: sTitle,
-          subtitle: sBody || "Kontrol pemutaran media dengan gestur tangan.",
+          subtitle: sBody || "Kontrol pemutaran media dengan gestur Play & Pause.",
+          youtubeId: "uXymCnWk9LI",
+          videoTitle: "Olivia Rodrigo - take me home (4 christmas)",
         });
       } else if (i === 0) {
         slides.push({
@@ -621,7 +640,6 @@ function setupPresenterControls() {
     }
   });
 
-  // Fallback keyboard
   window.addEventListener("keydown", (e) => {
     if (document.getElementById("presenter-view").classList.contains("hidden")) {
       return;
@@ -635,7 +653,7 @@ function setupPresenterControls() {
   });
 }
 
-function renderCurrentSlide() {
+function renderCurrentSlide(autoPlayYT = false) {
   if (!activeDeck) return;
   const slide = activeDeck.slides[currentSlideIndex];
   const canvas = document.getElementById("slide-canvas");
@@ -716,9 +734,24 @@ function renderCurrentSlide() {
   }
 
   if (slide.type === "media") {
-    const playerInner = slide.videoSrc
-      ? `<video id="real-slide-video" src="${slide.videoSrc}" playsinline loop></video>`
-      : `<div class="demo-media-screen">
+    let playerInner = "";
+
+    if (slide.youtubeId) {
+      const autoplayParam = autoPlayYT ? "&autoplay=1" : "";
+      playerInner = `
+        <iframe
+          id="yt-slide-iframe"
+          src="https://www.youtube.com/embed/${slide.youtubeId}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1${autoplayParam}"
+          title="${escapeHTML(slide.videoTitle || "YouTube Video")}"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen
+        ></iframe>
+      `;
+    } else if (slide.videoSrc) {
+      playerInner = `<video id="real-slide-video" src="${slide.videoSrc}" playsinline loop></video>`;
+    } else {
+      playerInner = `
+        <div class="demo-media-screen">
           <div class="demo-wave">
             <span></span><span></span><span></span><span></span><span></span>
           </div>
@@ -729,21 +762,45 @@ function renderCurrentSlide() {
         </div>
         <div class="demo-progress-bar">
           <div id="demo-progress-fill" class="demo-progress-fill" style="width:${demoProgress}%"></div>
-        </div>`;
+        </div>
+      `;
+    }
 
     canvas.innerHTML = `
-      <div class="ppt-slide">
+      <div class="ppt-slide slide-media-layout">
         <div class="ppt-accent-bar"></div>
         <div class="ppt-kicker">${escapeHTML(slide.kicker || "")}</div>
         <h2 class="ppt-title">${escapeHTML(slide.title)}</h2>
         <p class="ppt-subtitle">${escapeHTML(slide.subtitle || "")}</p>
-        <div id="ppt-media-player" class="ppt-media-player ${
-          isDemoPlaying ? "is-playing" : ""
-        }">
-          ${playerInner}
+        <div class="ppt-media-wrap">
+          <div id="ppt-media-player" class="ppt-media-player ${
+            isDemoPlaying ? "is-playing" : ""
+          }">
+            ${playerInner}
+          </div>
+          <div id="media-status-bar" class="media-status-bar ${
+            isDemoPlaying ? "is-playing" : ""
+          }">
+            <span id="media-state-pill" class="media-state-pill">
+              ${isDemoPlaying ? "▶ VIDEO DIPUTAR (PLAY)" : "⏸ VIDEO DIJEDA (PAUSED)"}
+            </span>
+            <span class="media-video-title">${escapeHTML(
+              slide.videoTitle || "Media Presentasi"
+            )}</span>
+          </div>
         </div>
       </div>
     `;
+
+    // Pastikan perintah play terkirim setelah iframe selesai dimuat jika dipicu saat perpindahan slide
+    const ytIframe = document.getElementById("yt-slide-iframe");
+    if (ytIframe) {
+      ytIframe.addEventListener("load", () => {
+        if (isDemoPlaying) {
+          sendYouTubeCommand("playVideo");
+        }
+      });
+    }
     return;
   }
 
@@ -758,7 +815,21 @@ function renderCurrentSlide() {
   `;
 }
 
-// ================= AKSI NAVIGASI & MEDIA =================
+// ================= KONTROL YOUTUBE & MEDIA =================
+function sendYouTubeCommand(funcName) {
+  const ytIframe = document.getElementById("yt-slide-iframe");
+  if (ytIframe && ytIframe.contentWindow) {
+    ytIframe.contentWindow.postMessage(
+      JSON.stringify({
+        event: "command",
+        func: funcName,
+        args: [],
+      }),
+      "*"
+    );
+  }
+}
+
 function executeAction(action) {
   if (!activeDeck) return;
   showTriggerFeedback(action);
@@ -777,7 +848,9 @@ function executeAction(action) {
     const mediaIndex = activeDeck.slides.findIndex((s) => s.type === "media");
     if (mediaIndex !== -1 && currentSlideIndex !== mediaIndex) {
       currentSlideIndex = mediaIndex;
-      renderCurrentSlide();
+      isDemoPlaying = true;
+      renderCurrentSlide(true); // Langsung autoplay saat berpindah ke slide video
+      return;
     }
     startMediaPlayback();
   } else if (action === "pause") {
@@ -786,14 +859,17 @@ function executeAction(action) {
 }
 
 function startMediaPlayback() {
-  const realVideo = document.getElementById("real-slide-video");
-  if (realVideo) realVideo.play().catch(() => {});
   isDemoPlaying = true;
 
-  const box = document.getElementById("ppt-media-player");
-  const status = document.getElementById("demo-media-status");
-  if (box) box.classList.add("is-playing");
-  if (status) status.innerText = "▶ MEDIA SEDANG DIPUTAR";
+  // 1. Kontrol YouTube embed
+  sendYouTubeCommand("playVideo");
+
+  // 2. Kontrol video lokal jika ada
+  const realVideo = document.getElementById("real-slide-video");
+  if (realVideo) realVideo.play().catch(() => {});
+
+  // 3. Update status visual di slide
+  updateMediaVisualState(true);
 
   if (!demoTimer) {
     demoTimer = setInterval(() => {
@@ -805,17 +881,42 @@ function startMediaPlayback() {
 }
 
 function stopDemoPlayback() {
+  isDemoPlaying = false;
+
+  // 1. Jeda YouTube embed
+  sendYouTubeCommand("pauseVideo");
+
+  // 2. Jeda video lokal jika ada
   const realVideo = document.getElementById("real-slide-video");
   if (realVideo) realVideo.pause();
-  isDemoPlaying = false;
+
   if (demoTimer) {
     clearInterval(demoTimer);
     demoTimer = null;
   }
+
+  // 3. Update status visual di slide
+  updateMediaVisualState(false);
+}
+
+function updateMediaVisualState(playing) {
   const box = document.getElementById("ppt-media-player");
-  const status = document.getElementById("demo-media-status");
-  if (box) box.classList.remove("is-playing");
-  if (status) status.innerText = "⏸ MEDIA DIJEDA (PAUSED)";
+  const statusBar = document.getElementById("media-status-bar");
+  const statePill = document.getElementById("media-state-pill");
+  const demoStatus = document.getElementById("demo-media-status");
+
+  if (box) box.classList.toggle("is-playing", playing);
+  if (statusBar) statusBar.classList.toggle("is-playing", playing);
+  if (statePill) {
+    statePill.innerText = playing
+      ? "▶ VIDEO DIPUTAR (PLAY)"
+      : "⏸ VIDEO DIJEDA (PAUSED)";
+  }
+  if (demoStatus) {
+    demoStatus.innerText = playing
+      ? "▶ MEDIA SEDANG DIPUTAR"
+      : "⏸ MEDIA DIJEDA (PAUSED)";
+  }
 }
 
 function showTriggerFeedback(action) {
