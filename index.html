@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hands-Free Presentation Helper — Kelompok 6</title>
+    <!-- Inline favicon agar Console bebas error 404 di mode Incognito -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%2314b8a6'/></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- p5.js + ml5.js (kompatibel penuh dengan Teachable Machine & editor.p5js.org) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+    <script src="https://unpkg.com/ml5@0.12.2/dist/ml5.min.js"></script>
+    <link rel="stylesheet" type="text/css" href="style.css" />
+  </head>
+  <body>
+    <!-- ================= MAIN 1: HERO PAGE (DARK TEAL) ================= -->
+    <main id="hero-view" class="hero-view">
+      <nav class="hero-nav">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span class="brand-name">HandsFree<strong>Present</strong></span>
+        </div>
+        <div class="nav-right">
+          <span class="privacy-pill">🔒 Local p5 + ml5 • Store Nothing</span>
+          <button id="open-add-modal-top" class="btn-teal-sm">+ Add Presentation</button>
+        </div>
+      </nav>
+
+      <section class="hero-intro">
+        <div class="eyebrow">KELOMPOK 6 • AI GESTURE CONTROLLER</div>
+        <h1>
+          Presentasi lebih profesional,<br />
+          <span>tanpa menyentuh keyboard.</span>
+        </h1>
+        <p class="hero-desc">Kendalikan navigasi slide dan pemutaran media secara natural langsung dari webcam laptop Anda. Pilih deck di bawah atau tambahkan presentasi baru untuk masuk ke mode Teachable Machine.</p>
+
+        <div class="gesture-strip">
+          <div class="g-pill"><span>👌</span> Next Slide</div>
+          <div class="g-pill"><span>👈</span> Previous Slide</div>
+          <div class="g-pill"><span>👍</span> Play Media</div>
+          <div class="g-pill"><span>☝️</span> Pause Media</div>
+        </div>
+      </section>
+
+      <!-- Daftar Presentasi -->
+      <section class="deck-section">
+        <div class="section-head">
+          <h2>Presentasi Anda</h2>
+          <span id="deck-count" class="muted-label">1 Presentasi</span>
+        </div>
+        <div id="deck-grid" class="deck-grid"></div>
+      </section>
+    </main>
+
+    <!-- ================= MODAL: ADD PRESENTATION ================= -->
+    <div id="add-modal" class="modal-backdrop hidden">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3>Tambah Presentasi Baru</h3>
+          <button id="close-add-modal" class="icon-btn" aria-label="Tutup">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <label class="field-label">
+            Judul Presentasi
+            <input type="text" id="deck-title-input" placeholder="Contoh: Pitch Deck Produk AI" required />
+          </label>
+
+          <label class="field-label">
+            Deskripsi Singkat (Opsional)
+            <input type="text" id="deck-subtitle-input" placeholder="Contoh: Presentasi Kuliah — Pertemuan 8" />
+          </label>
+
+          <div class="tab-switch">
+            <button type="button" class="tab-btn active" data-tab="upload-tab">Upload Gambar Slide (PNG/JPG)</button>
+            <button type="button" class="tab-btn" data-tab="builder-tab">Buat Slide Teks Cepat</button>
+          </div>
+
+          <!-- Tab 1: Upload Gambar Slide -->
+          <div id="upload-tab" class="tab-content active">
+            <label class="dropzone" for="slide-images-input">
+              <input type="file" id="slide-images-input" accept="image/*" multiple hidden />
+              <span class="dropzone-icon">🖼️</span>
+              <strong>Pilih gambar slide (PNG / JPG)</strong>
+              <small>Ekspor slide dari Canva/PowerPoint ke PNG/JPG lalu pilih sekaligus</small>
+              <span id="upload-count-badge" class="file-badge hidden"></span>
+            </label>
+
+            <label class="field-label" style="margin-top: 12px">
+              Video Pendukung Opsional (MP4 / WebM untuk gestur Play & Pause)
+              <input type="file" id="slide-video-input" accept="video/*" />
+            </label>
+          </div>
+
+          <!-- Tab 2: Buat Slide Teks Cepat -->
+          <div id="builder-tab" class="tab-content">
+            <div id="builder-slides-list" class="builder-list"></div>
+            <button type="button" id="add-slide-row-btn" class="btn-secondary-full">+ Tambah Halaman Slide</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="cancel-add-modal" class="btn-ghost">Batal</button>
+          <button id="save-deck-btn" class="btn-teal">Simpan Presentasi</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= MAIN 2: PRESENTATION & TEACHABLE MACHINE ================= -->
+    <main id="presenter-view" class="presenter-view hidden">
+      <header class="presenter-topbar">
+        <div class="topbar-left">
+          <button id="back-to-hero-btn" class="btn-dark-ghost">← Kembali</button>
+          <div class="divider-v"></div>
+          <span id="active-deck-title" class="deck-title-bar">Judul Deck</span>
+        </div>
+
+        <div class="topbar-center">
+          <span id="slide-indicator" class="slide-pill">01 / 06</span>
+        </div>
+
+        <div class="topbar-right">
+          <button id="toggle-guide-btn" class="btn-dark-ghost" title="Daftar Gestur">? Gestur</button>
+          <button id="fullscreen-btn" class="btn-dark-ghost" title="Layar Penuh">⛶ Fullscreen</button>
+        </div>
+      </header>
+
+      <!-- Panggung Slide Standar 16:9 -->
+      <section class="stage-viewport">
+        <div id="stage-frame" class="stage-frame">
+          <div id="slide-canvas" class="slide-canvas"></div>
+
+          <!-- Toast Notifikasi Trigger Kecil -->
+          <div id="trigger-toast" class="trigger-toast hidden"></div>
+
+          <!-- Navigasi Manual Minimalis (Kiri Bawah) -->
+          <div class="slide-micro-nav">
+            <button id="btn-prev" title="Previous (←)">◀</button>
+            <button id="btn-play" title="Play Video">▶</button>
+            <button id="btn-pause" title="Pause Video">⏸</button>
+            <button id="btn-next" title="Next (→)">▶</button>
+          </div>
+
+          <!-- Popover Panduan 5 Gestur -->
+          <div id="gesture-popover" class="gesture-popover hidden">
+            <div class="popover-title">Trigger Gestur (Threshold ≥ 88%)</div>
+            <div class="popover-row"><span>👌 OK</span><strong>Next Slide</strong></div>
+            <div class="popover-row"><span>👈 Telunjuk Samping</span><strong>Prev Slide</strong></div>
+            <div class="popover-row"><span>👍 Jempol</span><strong>Play Media</strong></div>
+            <div class="popover-row"><span>☝️ Telunjuk Atas</span><strong>Pause Media</strong></div>
+            <div class="popover-row"><span>✋ Santai</span><strong>Idle (Diabaikan)</strong></div>
+            <div class="popover-foot">Cooldown: 2,5 detik per kelas</div>
+          </div>
+
+          <!-- Compact Floating Camera & AI Trigger Dock (Kanan Bawah Slide) -->
+          <div id="ai-dock" class="ai-dock">
+            <div class="ai-cam-viewport">
+              <div id="webcam-container" class="webcam-container"></div>
+              <div id="cam-placeholder" class="cam-placeholder">
+                <button id="enable-ai-btn" class="btn-cam-start">📷 Aktifkan AI</button>
+              </div>
+              <span id="live-dot" class="live-dot hidden">AI LIVE</span>
+            </div>
+
+            <div class="ai-status-strip">
+              <span id="detected-gesture" class="detected-gesture">Standby</span>
+              <span id="detected-conf" class="detected-conf">--%</span>
+            </div>
+
+            <!-- Bar Akurasi & Cooldown Per Kelas (2.5s) -->
+            <div class="ai-bars">
+              <div class="conf-track" title="Akurasi deteksi (threshold 88%)">
+                <div id="conf-fill" class="conf-fill"></div>
+              </div>
+              <div class="cooldown-track" title="Cooldown 2.5 detik per kelas">
+                <div id="cooldown-fill" class="cooldown-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Modal Consent Privacy by Design -->
+      <div id="consent-overlay" class="consent-overlay hidden">
+        <div class="consent-card">
+          <span class="privacy-tag">🔒 Privacy by Design</span>
+          <h3>Aktifkan Kontrol Gestur Kamera?</h3>
+          <p>Model AI Teachable Machine berjalan <strong>100% lokal</strong> di browser Anda menggunakan p5.js &amp; ml5.js (TensorFlow.js). Tidak ada foto atau rekaman video yang disimpan maupun dikirim keluar perangkat.</p>
+          <div class="consent-actions">
+            <button id="consent-skip-btn" class="btn-dark-ghost">Manual Saja</button>
+            <button id="consent-allow-btn" class="btn-teal">Izinkan &amp; Mulai AI</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script src="sketch.js"></script>
+  </body>
+</html>
