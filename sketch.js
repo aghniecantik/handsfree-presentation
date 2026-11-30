@@ -1,7 +1,7 @@
 // ================= KONFIGURASI TEACHABLE MACHINE (p5.js + ml5.js) =================
 const MODEL_URL = "https://teachablemachine.withgoogle.com/models/bXdmgrXb9/";
 const CONFIDENCE_THRESHOLD = 0.88; // 88% sesuai spesifikasi Plan
-const COOLDOWN_MS = 2500;          // 2.5 detik per kelas (next & previous tidak saling memblokir)
+const COOLDOWN_MS = 2500; // 2.5 detik per kelas (next & previous tidak saling memblokir)
 
 const GESTURE_EMOJI = {
   next: "👌",
@@ -33,8 +33,7 @@ const DEFAULT_DECK = {
       type: "cover",
       kicker: "KELOMPOK 6 • AI PRESENTATION CONTROLLER",
       title: "Hands-Free Presentation Helper",
-      subtitle:
-        "“Have you ever thought about delivering a presentation in a more professional and polished way?”",
+      subtitle: "“Have you ever thought about delivering a presentation in a more professional and polished way?”",
       team: [
         { role: "Product Manager", name: "Luna Diandra Tanusaputra" },
         { role: "Engineer", name: "Aghnie Prasta" },
@@ -46,8 +45,7 @@ const DEFAULT_DECK = {
       type: "cards",
       kicker: "PROBLEM & AUDIENCE",
       title: "Menjaga Fokus & Kontak Mata Saat Presentasi",
-      subtitle:
-        "Dirancang untuk dosen, mahasiswa, dan pembicara webinar yang presentasi solo dari depan webcam laptop.",
+      subtitle: "Dirancang untuk dosen, mahasiswa, dan pembicara webinar yang presentasi solo dari depan webcam laptop.",
       cards: [
         {
           heading: "Masalah Utama",
@@ -79,8 +77,7 @@ const DEFAULT_DECK = {
       type: "media",
       kicker: "LIVE MEDIA CONTROL DEMO",
       title: "Uji Gestur Play 👍 & Pause ☝️",
-      subtitle:
-        "Arahkan gestur Jempol untuk memutar video YouTube di bawah ini dan Telunjuk ke Atas untuk menjeda.",
+      subtitle: "Arahkan gestur Jempol untuk memutar video YouTube di bawah ini dan Telunjuk ke Atas untuk menjeda.",
       youtubeId: "uXymCnWk9LI",
       videoTitle: "Olivia Rodrigo - take me home (4 christmas)",
     },
@@ -88,8 +85,7 @@ const DEFAULT_DECK = {
       type: "cards",
       kicker: "PRIVACY BY DESIGN",
       title: "Aman & Transparan di Browser Anda",
-      subtitle:
-        "Seluruh inferensi gestur dijalankan lokal tanpa menyimpan atau mengirim data kamera keluar perangkat.",
+      subtitle: "Seluruh inferensi gestur dijalankan lokal tanpa menyimpan atau mengirim data kamera keluar perangkat.",
       cards: [
         {
           heading: "Run in Browser",
@@ -109,8 +105,7 @@ const DEFAULT_DECK = {
       type: "closing",
       kicker: "KELOMPOK 6",
       title: "Terima Kasih.",
-      subtitle:
-        "Gunakan gestur Previous (👈) untuk mengulas kembali atau klik Kembali untuk memilih presentasi lain.",
+      subtitle: "Gunakan gestur Previous (👈) untuk mengulas kembali atau klik Kembali untuk memilih presentasi lain.",
     },
   ],
 };
@@ -229,8 +224,7 @@ function gotResult(error, results) {
 
     const confFill = document.getElementById("conf-fill");
     confFill.style.width = `${pct}%`;
-    confFill.style.backgroundColor =
-      label !== "idle" && conf >= CONFIDENCE_THRESHOLD ? "#34d399" : "#22d3ee";
+    confFill.style.backgroundColor = label !== "idle" && conf >= CONFIDENCE_THRESHOLD ? "#34d399" : "#22d3ee";
 
     // Decision Layer: abaikan idle, cek threshold 0.88 & cooldown 2.5 detik PER KELAS
     if (label !== "idle" && conf >= CONFIDENCE_THRESHOLD) {
@@ -322,11 +316,7 @@ function renderDeckGrid() {
            <div class="deck-thumb-title">${escapeHTML(deck.title)}</div>`;
 
     card.innerHTML = `
-      ${
-        !deck.isDefault
-          ? `<button class="delete-deck-btn" title="Hapus Deck" data-id="${deck.id}">✕</button>`
-          : ""
-      }
+      ${!deck.isDefault ? `<button class="delete-deck-btn" title="Hapus Deck" data-id="${deck.id}">✕</button>` : ""}
       <div class="deck-thumb">${thumbContent}</div>
       <div class="deck-meta">
         <div>
@@ -377,24 +367,14 @@ function setupHeroModal() {
   const vidInput = document.getElementById("slide-video-input");
   const badge = document.getElementById("upload-count-badge");
 
-  document
-    .getElementById("open-add-modal-top")
-    .addEventListener("click", openAddModal);
-  document
-    .getElementById("close-add-modal")
-    .addEventListener("click", () => modal.classList.add("hidden"));
-  document
-    .getElementById("cancel-add-modal")
-    .addEventListener("click", () => modal.classList.add("hidden"));
+  document.getElementById("open-add-modal-top").addEventListener("click", openAddModal);
+  document.getElementById("close-add-modal").addEventListener("click", () => modal.classList.add("hidden"));
+  document.getElementById("cancel-add-modal").addEventListener("click", () => modal.classList.add("hidden"));
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document
-        .querySelectorAll(".tab-btn")
-        .forEach((b) => b.classList.remove("active"));
-      document
-        .querySelectorAll(".tab-content")
-        .forEach((c) => c.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
       btn.classList.add("active");
       activeTab = btn.dataset.tab;
       document.getElementById(activeTab).classList.add("active");
@@ -402,9 +382,7 @@ function setupHeroModal() {
   });
 
   imgInput.addEventListener("change", (e) => {
-    const files = Array.from(e.target.files).sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true })
-    );
+    const files = Array.from(e.target.files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     uploadedImages = files.map((file) => URL.createObjectURL(file));
     if (uploadedImages.length > 0) {
       badge.innerText = `${uploadedImages.length} gambar slide dipilih`;
@@ -419,13 +397,9 @@ function setupHeroModal() {
     uploadedVideoURL = file ? URL.createObjectURL(file) : null;
   });
 
-  document
-    .getElementById("add-slide-row-btn")
-    .addEventListener("click", () => addBuilderRow());
+  document.getElementById("add-slide-row-btn").addEventListener("click", () => addBuilderRow());
 
-  document
-    .getElementById("save-deck-btn")
-    .addEventListener("click", saveNewDeck);
+  document.getElementById("save-deck-btn").addEventListener("click", saveNewDeck);
 }
 
 function openAddModal() {
@@ -457,12 +431,8 @@ function addBuilderRow(defaultTitle = "", defaultBody = "") {
       <span>Slide #${idx}</span>
       <button type="button" class="icon-btn remove-row">Hapus</button>
     </div>
-    <input type="text" class="b-title" placeholder="Judul Slide" value="${escapeHTML(
-      defaultTitle
-    )}" />
-    <textarea class="b-body" rows="2" placeholder="Tulis poin per baris...">${escapeHTML(
-      defaultBody
-    )}</textarea>
+    <input type="text" class="b-title" placeholder="Judul Slide" value="${escapeHTML(defaultTitle)}" />
+    <textarea class="b-body" rows="2" placeholder="Tulis poin per baris...">${escapeHTML(defaultBody)}</textarea>
     <label class="checkbox-inline">
       <input type="checkbox" class="b-media" /> Sertakan video YouTube demo (Play/Pause)
     </label>
@@ -475,9 +445,7 @@ function addBuilderRow(defaultTitle = "", defaultBody = "") {
 
 function extractYouTubeId(url) {
   if (!url) return null;
-  const match = url.match(
-    /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/
-  );
+  const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
   return match ? match[1] : null;
 }
 
@@ -603,22 +571,16 @@ function closePresenter() {
 }
 
 function setupPresenterControls() {
-  document
-    .getElementById("back-to-hero-btn")
-    .addEventListener("click", closePresenter);
+  document.getElementById("back-to-hero-btn").addEventListener("click", closePresenter);
 
-  document
-    .getElementById("consent-allow-btn")
-    .addEventListener("click", () => {
-      document.getElementById("consent-overlay").classList.add("hidden");
-      startAI();
-    });
+  document.getElementById("consent-allow-btn").addEventListener("click", () => {
+    document.getElementById("consent-overlay").classList.add("hidden");
+    startAI();
+  });
 
-  document
-    .getElementById("consent-skip-btn")
-    .addEventListener("click", () => {
-      document.getElementById("consent-overlay").classList.add("hidden");
-    });
+  document.getElementById("consent-skip-btn").addEventListener("click", () => {
+    document.getElementById("consent-overlay").classList.add("hidden");
+  });
 
   document.getElementById("enable-ai-btn").addEventListener("click", startAI);
 
@@ -673,14 +635,7 @@ function renderCurrentSlide(autoPlayYT = false) {
   if (slide.type === "cover") {
     const teamHTML = slide.team
       ? `<div class="ppt-team-row">
-          ${slide.team
-            .map(
-              (m) =>
-                `<div class="ppt-member-pill"><span>${escapeHTML(
-                  m.role
-                )}</span>${escapeHTML(m.name)}</div>`
-            )
-            .join("")}
+          ${slide.team.map((m) => `<div class="ppt-member-pill"><span>${escapeHTML(m.role)}</span>${escapeHTML(m.name)}</div>`).join("")}
         </div>`
       : "";
 
@@ -710,7 +665,7 @@ function renderCurrentSlide(autoPlayYT = false) {
             <div class="ppt-mini-card">
               <strong>${escapeHTML(c.heading)}</strong>
               <p>${escapeHTML(c.body)}</p>
-            </div>`
+            </div>`,
             )
             .join("")}
         </div>
@@ -773,20 +728,14 @@ function renderCurrentSlide(autoPlayYT = false) {
         <h2 class="ppt-title">${escapeHTML(slide.title)}</h2>
         <p class="ppt-subtitle">${escapeHTML(slide.subtitle || "")}</p>
         <div class="ppt-media-wrap">
-          <div id="ppt-media-player" class="ppt-media-player ${
-            isDemoPlaying ? "is-playing" : ""
-          }">
+          <div id="ppt-media-player" class="ppt-media-player ${isDemoPlaying ? "is-playing" : ""}">
             ${playerInner}
           </div>
-          <div id="media-status-bar" class="media-status-bar ${
-            isDemoPlaying ? "is-playing" : ""
-          }">
+          <div id="media-status-bar" class="media-status-bar ${isDemoPlaying ? "is-playing" : ""}">
             <span id="media-state-pill" class="media-state-pill">
               ${isDemoPlaying ? "▶ VIDEO DIPUTAR (PLAY)" : "⏸ VIDEO DIJEDA (PAUSED)"}
             </span>
-            <span class="media-video-title">${escapeHTML(
-              slide.videoTitle || "Media Presentasi"
-            )}</span>
+            <span class="media-video-title">${escapeHTML(slide.videoTitle || "Media Presentasi")}</span>
           </div>
         </div>
       </div>
@@ -825,7 +774,7 @@ function sendYouTubeCommand(funcName) {
         func: funcName,
         args: [],
       }),
-      "*"
+      "*",
     );
   }
 }
@@ -840,9 +789,7 @@ function executeAction(action) {
     renderCurrentSlide();
   } else if (action === "previous") {
     stopDemoPlayback();
-    currentSlideIndex =
-      (currentSlideIndex - 1 + activeDeck.slides.length) %
-      activeDeck.slides.length;
+    currentSlideIndex = (currentSlideIndex - 1 + activeDeck.slides.length) % activeDeck.slides.length;
     renderCurrentSlide();
   } else if (action === "play") {
     const mediaIndex = activeDeck.slides.findIndex((s) => s.type === "media");
@@ -908,14 +855,10 @@ function updateMediaVisualState(playing) {
   if (box) box.classList.toggle("is-playing", playing);
   if (statusBar) statusBar.classList.toggle("is-playing", playing);
   if (statePill) {
-    statePill.innerText = playing
-      ? "▶ VIDEO DIPUTAR (PLAY)"
-      : "⏸ VIDEO DIJEDA (PAUSED)";
+    statePill.innerText = playing ? "▶ VIDEO DIPUTAR (PLAY)" : "⏸ VIDEO DIJEDA (PAUSED)";
   }
   if (demoStatus) {
-    demoStatus.innerText = playing
-      ? "▶ MEDIA SEDANG DIPUTAR"
-      : "⏸ MEDIA DIJEDA (PAUSED)";
+    demoStatus.innerText = playing ? "▶ MEDIA SEDANG DIPUTAR" : "⏸ MEDIA DIJEDA (PAUSED)";
   }
 }
 
@@ -945,6 +888,6 @@ function escapeHTML(str) {
         ">": "&gt;",
         '"': "&quot;",
         "'": "&#39;",
-      }[m])
+      })[m],
   );
 }

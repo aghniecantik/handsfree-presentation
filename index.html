@@ -78,15 +78,36 @@
             <button type="button" class="tab-btn" data-tab="builder-tab">Buat Slide Teks Cepat</button>
           </div>
 
-          <!-- Tab 1: Upload Gambar Slide -->
+<!-- Tab 1: Upload Gambar Slide -->
           <div id="upload-tab" class="tab-content active">
             <label class="dropzone" for="slide-images-input">
-              <input type="file" id="slide-images-input" accept="image/*" multiple hidden />
+              <input
+                type="file"
+                id="slide-images-input"
+                accept="image/*"
+                multiple
+                hidden
+              />
               <span class="dropzone-icon">🖼️</span>
               <strong>Pilih gambar slide (PNG / JPG)</strong>
               <small>Ekspor slide dari Canva/PowerPoint ke PNG/JPG lalu pilih sekaligus</small>
               <span id="upload-count-badge" class="file-badge hidden"></span>
             </label>
+
+            <label class="field-label" style="margin-top: 12px">
+              Link Video YouTube Opsional (untuk gestur Play &amp; Pause)
+              <input
+                type="text"
+                id="slide-youtube-input"
+                placeholder="https://youtu.be/uXymCnWk9LI"
+              />
+            </label>
+
+            <label class="field-label" style="margin-top: 8px">
+              Atau Upload Video Lokal Opsional (MP4 / WebM)
+              <input type="file" id="slide-video-input" accept="video/*" />
+            </label>
+          </div>
 
             <label class="field-label" style="margin-top: 12px">
               Video Pendukung Opsional (MP4 / WebM untuk gestur Play & Pause)
