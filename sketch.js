@@ -1,7 +1,7 @@
-// ================= KONFIGURASI TEACHABLE MACHINE (p5.js + ml5.js) =================
 const MODEL_URL = "https://teachablemachine.withgoogle.com/models/bXdmgrXb9/";
 const CONFIDENCE_THRESHOLD = 0.88; // 88% sesuai spesifikasi Plan
-const COOLDOWN_MS = 2500; // 2.5 detik per kelas (next & previous tidak saling memblokir)
+const COOLDOWN_MS = 2500; // 2.5 detik cooldown
+const HOLD_MS = 450; // Gestur harus ditahan stabil 0,45 detik (anti kedipan transisi)
 
 const GESTURE_EMOJI = {
   next: "👌",
@@ -11,8 +11,10 @@ const GESTURE_EMOJI = {
   idle: "✋",
 };
 
-// Decision layer: cooldown per kelas
+// Decision layer: cooldown per kelas & tracker kestabilan gestur
 const lastFire = {};
+let holdLabel = null;
+let holdStartTime = 0;
 
 // Variabel p5.js & ml5.js
 let p5Canvas;
@@ -226,12 +228,42 @@ function gotResult(error, results) {
     confFill.style.width = `${pct}%`;
     confFill.style.backgroundColor = label !== "idle" && conf >= CONFIDENCE_THRESHOLD ? "#34d399" : "#22d3ee";
 
-    // Decision Layer: abaikan idle, cek threshold 0.88 & cooldown 2.5 detik PER KELAS
-    if (label !== "idle" && conf >= CONFIDENCE_THRESHOLD) {
-      const lastTime = lastFire[label] !== undefined ? lastFire[label] : -COOLDOWN_MS;
-      if (millis() - lastTime >= COOLDOWN_MS) {
-        lastFire[label] = millis();
-        executeAction(label);
+    // 1. Kelas idle atau akurasi < 88% selalu diabaikan (video tetap berjalan)
+    if (label === "idle" || conf < CONFIDENCE_THRESHOLD) {
+      holdLabel = null;
+      holdStartTime = 0;
+    } else {
+      const now = millis();
+
+      // 2. Gestur harus stabil minimal 450 ms agar gerakan menurunkan tangan tidak memicu aksi
+      if (holdLabel !== label) {
+        holdLabel = label;
+        holdStartTime = now;
+      }
+
+      if (now - holdStartTime >= HOLD_MS) {
+        const lastTime = lastFire[label] !== undefined ? lastFire[label] : -COOLDOWN_MS;
+
+        if (now - lastTime >= COOLDOWN_MS) {
+          const onMediaSlide = activeDeck && activeDeck.slides[currentSlideIndex] && activeDeck.slides[currentSlideIndex].type === "media";
+
+          // Abaikan trigger berulang jika video sudah dalam status tersebut
+          const shouldSkipPlay = label === "play" && onMediaSlide && isDemoPlaying;
+          const shouldSkipPause = label === "pause" && !isDemoPlaying;
+
+          if (!shouldSkipPlay && !shouldSkipPause) {
+            lastFire[label] = now;
+
+            // Kunci pasangan play <-> pause 2.5 detik agar lepas tangan tidak langsung pause
+            // (next & previous tetap independen / tidak saling memblokir)
+            if (label === "play") lastFire["pause"] = now;
+            if (label === "pause") lastFire["play"] = now;
+
+            holdLabel = null;
+            holdStartTime = 0;
+            executeAction(label);
+          }
+        }
       }
     }
   }
@@ -261,6 +293,8 @@ function stopAI() {
   isAIRunning = false;
   hasDrawnFrame = false;
   currentLabel = "idle";
+  holdLabel = null;
+  holdStartTime = 0;
 
   if (video) {
     const stream = video.elt && video.elt.srcObject;
