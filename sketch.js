@@ -1,7 +1,8 @@
+// ================= KONFIGURASI TEACHABLE MACHINE (p5.js + ml5.js) =================
 const MODEL_URL = "https://teachablemachine.withgoogle.com/models/bXdmgrXb9/";
 const CONFIDENCE_THRESHOLD = 0.88; // 88% sesuai spesifikasi Plan
-const COOLDOWN_MS = 2500; // 2.5 detik cooldown
-const HOLD_MS = 450; // Gestur harus ditahan stabil 0,45 detik (anti kedipan transisi)
+const COOLDOWN_MS = 2500; // 2.5 detik per kelas
+const HOLD_MS = 450; // Gestur ditahan stabil 0,45 detik (anti kedipan transisi)
 
 const GESTURE_EMOJI = {
   next: "👌",
@@ -23,6 +24,65 @@ let video = null;
 let isAIRunning = false;
 let hasDrawnFrame = false;
 let currentLabel = "idle";
+
+// Web Audio API untuk UI Feedback Sound per kelas (tanpa file eksternal / bebas 404)
+let audioCtx = null;
+
+function unlockAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playUISound(action) {
+  if (action === "idle") return;
+  unlockAudio();
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime;
+
+  const playTone = (freq, startOffset, duration, type = "sine", peakGain = 0.16) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now + startOffset);
+
+    // Attack cepat tanpa silence di awal, decay halus tanpa bunyi klik
+    gain.gain.setValueAtTime(0.001, now + startOffset);
+    gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now + startOffset);
+    osc.stop(now + startOffset + duration + 0.02);
+  };
+
+  if (action === "next") {
+    // Dua nada naik (chime maju slide)
+    playTone(523.25, 0.0, 0.14, "triangle", 0.16); // C5
+    playTone(659.25, 0.1, 0.18, "triangle", 0.16); // E5
+  } else if (action === "previous") {
+    // Dua nada turun (chime mundur slide)
+    playTone(659.25, 0.0, 0.14, "triangle", 0.16); // E5
+    playTone(523.25, 0.1, 0.18, "triangle", 0.16); // C5
+  } else if (action === "play") {
+    // Tiga nada arpeggio cerah (play media)
+    playTone(523.25, 0.0, 0.12, "sine", 0.16); // C5
+    playTone(659.25, 0.08, 0.12, "sine", 0.16); // E5
+    playTone(783.99, 0.16, 0.2, "sine", 0.18); // G5
+  } else if (action === "pause") {
+    // Dua ketukan pendek lembut (pause media)
+    playTone(440.0, 0.0, 0.11, "sine", 0.15); // A4
+    playTone(440.0, 0.14, 0.13, "sine", 0.15); // A4
+  }
+}
 
 // ================= DECK BAWAAN (KELOMPOK 6) =================
 const DEFAULT_DECK = {
@@ -137,7 +197,6 @@ function draw() {
   background(3, 10, 12);
 
   if (isAIRunning && video && video.elt && video.elt.readyState >= 2) {
-    // Mirror kamera sesuai orientasi training Teachable Machine
     push();
     translate(width, 0);
     scale(-1, 1);
@@ -152,6 +211,7 @@ function draw() {
 // ================= ML5.JS TEACHABLE MACHINE ENGINE =================
 function startAI() {
   if (isAIRunning) return;
+  unlockAudio();
 
   const gestureEl = document.getElementById("detected-gesture");
   const placeholder = document.getElementById("cam-placeholder");
@@ -228,14 +288,14 @@ function gotResult(error, results) {
     confFill.style.width = `${pct}%`;
     confFill.style.backgroundColor = label !== "idle" && conf >= CONFIDENCE_THRESHOLD ? "#34d399" : "#22d3ee";
 
-    // 1. Kelas idle atau akurasi < 88% selalu diabaikan (video tetap berjalan)
+    // 1. Kelas idle atau akurasi < 88% diabaikan (video tetap berjalan)
     if (label === "idle" || conf < CONFIDENCE_THRESHOLD) {
       holdLabel = null;
       holdStartTime = 0;
     } else {
       const now = millis();
 
-      // 2. Gestur harus stabil minimal 450 ms agar gerakan menurunkan tangan tidak memicu aksi
+      // 2. Gestur harus ditahan stabil minimal 450 ms agar lepas tangan tidak memicu aksi
       if (holdLabel !== label) {
         holdLabel = label;
         holdStartTime = now;
@@ -247,7 +307,6 @@ function gotResult(error, results) {
         if (now - lastTime >= COOLDOWN_MS) {
           const onMediaSlide = activeDeck && activeDeck.slides[currentSlideIndex] && activeDeck.slides[currentSlideIndex].type === "media";
 
-          // Abaikan trigger berulang jika video sudah dalam status tersebut
           const shouldSkipPlay = label === "play" && onMediaSlide && isDemoPlaying;
           const shouldSkipPause = label === "pause" && !isDemoPlaying;
 
@@ -255,7 +314,6 @@ function gotResult(error, results) {
             lastFire[label] = now;
 
             // Kunci pasangan play <-> pause 2.5 detik agar lepas tangan tidak langsung pause
-            // (next & previous tetap independen / tidak saling memblokir)
             if (label === "play") lastFire["pause"] = now;
             if (label === "pause") lastFire["play"] = now;
 
@@ -579,6 +637,7 @@ function saveNewDeck() {
 
 // ================= MAIN 2: PRESENTER STAGE =================
 function openPresenter(deck) {
+  unlockAudio();
   activeDeck = deck;
   currentSlideIndex = 0;
   stopDemoPlayback();
@@ -608,11 +667,13 @@ function setupPresenterControls() {
   document.getElementById("back-to-hero-btn").addEventListener("click", closePresenter);
 
   document.getElementById("consent-allow-btn").addEventListener("click", () => {
+    unlockAudio();
     document.getElementById("consent-overlay").classList.add("hidden");
     startAI();
   });
 
   document.getElementById("consent-skip-btn").addEventListener("click", () => {
+    unlockAudio();
     document.getElementById("consent-overlay").classList.add("hidden");
   });
 
@@ -775,7 +836,6 @@ function renderCurrentSlide(autoPlayYT = false) {
       </div>
     `;
 
-    // Pastikan perintah play terkirim setelah iframe selesai dimuat jika dipicu saat perpindahan slide
     const ytIframe = document.getElementById("yt-slide-iframe");
     if (ytIframe) {
       ytIframe.addEventListener("load", () => {
@@ -798,7 +858,7 @@ function renderCurrentSlide(autoPlayYT = false) {
   `;
 }
 
-// ================= KONTROL YOUTUBE & MEDIA =================
+// ================= KONTROL YOUTUBE, MEDIA & UI SOUND =================
 function sendYouTubeCommand(funcName) {
   const ytIframe = document.getElementById("yt-slide-iframe");
   if (ytIframe && ytIframe.contentWindow) {
@@ -815,6 +875,7 @@ function sendYouTubeCommand(funcName) {
 
 function executeAction(action) {
   if (!activeDeck) return;
+  playUISound(action);
   showTriggerFeedback(action);
 
   if (action === "next") {
@@ -830,7 +891,7 @@ function executeAction(action) {
     if (mediaIndex !== -1 && currentSlideIndex !== mediaIndex) {
       currentSlideIndex = mediaIndex;
       isDemoPlaying = true;
-      renderCurrentSlide(true); // Langsung autoplay saat berpindah ke slide video
+      renderCurrentSlide(true);
       return;
     }
     startMediaPlayback();
@@ -841,15 +902,11 @@ function executeAction(action) {
 
 function startMediaPlayback() {
   isDemoPlaying = true;
-
-  // 1. Kontrol YouTube embed
   sendYouTubeCommand("playVideo");
 
-  // 2. Kontrol video lokal jika ada
   const realVideo = document.getElementById("real-slide-video");
   if (realVideo) realVideo.play().catch(() => {});
 
-  // 3. Update status visual di slide
   updateMediaVisualState(true);
 
   if (!demoTimer) {
@@ -863,11 +920,8 @@ function startMediaPlayback() {
 
 function stopDemoPlayback() {
   isDemoPlaying = false;
-
-  // 1. Jeda YouTube embed
   sendYouTubeCommand("pauseVideo");
 
-  // 2. Jeda video lokal jika ada
   const realVideo = document.getElementById("real-slide-video");
   if (realVideo) realVideo.pause();
 
@@ -876,7 +930,6 @@ function stopDemoPlayback() {
     demoTimer = null;
   }
 
-  // 3. Update status visual di slide
   updateMediaVisualState(false);
 }
 
